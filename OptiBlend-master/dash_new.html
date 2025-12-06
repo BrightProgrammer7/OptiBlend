@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tableau de Bord - OptiBlend | Plateforme Unifiée</title>
+    <meta name="description"
+        content="OptiBlend - Plateforme unifiée d'optimisation énergétique et de gestion des flux de déchets pour l'industrie cimentière.">
+    <link rel="stylesheet" href="styles/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* Enhanced Dashboard Styles */
+        .tab-navigation {
+            display: flex;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(12px);
+            padding: 8px;
+            border-radius: 16px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 14px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab-btn:hover {
+            background: rgba(22, 163, 74, 0.1);
+            color: var(--primary);
+        }
+
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 15px rgba(22, 163, 74, 0.3);
+        }
+
+        .tab-btn i {
+            font-size: 1rem;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeSlideIn 0.4s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Live Indicator */
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(239, 68, 68, 0.1);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #ef4444;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #ef4444;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #ef4444;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(0.9);
+            }
+        }
+
+        /* Vision Panel */
+        .vision-panel {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border-radius: 16px;
+            padding: 24px;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .vision-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .vision-header h3 {
+            color: white;
+            font-size: 1.1rem;
+            text-align: left;
+        }
+
+        .vision-metrics {
+            position: relative;
+            z-index: 1;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+
+        .metric-value {
+            font-family: 'Inter', monospace;
+            font-weight: 700;
+            font-size: 1rem;
+        }
+
+        /* Config Panel */
+        .config-panel {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .config-panel h3 {
+            text-align: left;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+            background: #f8fafc;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
+        }
+
+        /* Results Panel */
+        .results-panel {
+            background: linear-gradient(135deg, rgba(22, 163, 74, 0.05) 0%, rgba(5, 150, 105, 0.05) 100%);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(22, 163, 74, 0.2);
+        }
+
+        .results-panel h3 {
+            text-align: left;
+            margin-bottom: 16px;
+            color: var(--primary);
+        }
+
+        /* Inventory List */
+        .inventory-list {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .inventory-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            background: #f8fafc;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            transition: all 0.2s;
+        }
+
+        .inventory-item:hover {
+            background: #f1f5f9;
+            transform: translateX(4px);
+        }
+
+        .inventory-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .inventory-name {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .inventory-qty {
+            font-family: 'Inter', monospace;
+            font-weight: 700;
+            color: var(--primary);
+            font-size: 1.1rem;
+        }
+
+        /* Grid Layouts */
+        .ops-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .sim-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+
+            .ops-grid,
+            .sim-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Status Badge */
+        .status-online {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(34, 197, 94, 0.1);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #22c55e;
+        }
+
+        .status-online::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: #22c55e;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #22c55e;
+        }
+
+        /* Chart Panel */
+        .chart-panel {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .chart-panel h3 {
+            text-align: left;
+            margin-bottom: 20px;
+        }
+
+        /* Logo */
+        .logo img {
+            height: 36px;
+            width: auto;
+        }
+    </style>
+</head>
+
+<body>
+    <script>
+        if (!localStorage.getItem('user')) {
+            window.location.href = 'create-account.html';
+        }
+    </script>
+
+    <nav class="navbar glass">
+        <div class="logo">
+            <img src="logo-OptiBlend.png" alt="OptiBlend">
+        </div>
+        <div class="nav-links">
+            <span id="welcomeMsg" style="color: var(--text-main); font-weight: 500;"></span>
+            <div id="liveStatus" class="live-badge" style="display: none;">
+                <span class="live-dot"></span>
+                CONNECTÉ
+            </div>
+            <button id="logoutBtn" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.8rem;">
+                <i class="fa-solid fa-right-from-bracket"></i> Déconnexion
+            </button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div style="padding-top: 120px;">
+
+            <!-- Tab Navigation -->
+            <div class="tab-navigation">
+                <button class="tab-btn active" onclick="switchTab('tab-ops')">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                    Opérations (Live)
+                </button>
+                <button class="tab-btn" onclick="switchTab('tab-sim')">
+                    <i class="fa-solid fa-flask"></i>
+                    Laboratoire d'Optimisation
+                </button>
+                <button class="tab-btn" onclick="switchTab('tab-inv')">
+                    <i class="fa-solid fa-warehouse"></i>
+                    Inventaire
+                </button>
+                <button class="tab-btn" onclick="switchTab('tab-missions')">
+                    <i class="fa-solid fa-list-check"></i>
+                    Missions
+                </button>
+            </div>
+
+            <!-- TAB 1: OPERATIONS -->
+            <div id="tab-ops" class="tab-content active">
+                <div class="dashboard-grid" style="padding-top: 0; margin-bottom: 24px;">
+                    <div class="kpi-card glass">
+                        <i class="fa-solid fa-bullseye"
+                            style="color: var(--primary); font-size: 1.8rem; margin-bottom: 15px;"></i>
+                        <div class="kpi-value" id="pciTarget">4000</div>
+                        <h4 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 500;">PCI Cible (kcal/kg)
+                        </h4>
+                    </div>
+
+                    <div class="kpi-card glass">
+                        <i class="fa-solid fa-chart-line"
+                            style="color: var(--secondary); font-size: 1.8rem; margin-bottom: 15px;"></i>
+                        <div class="kpi-value" id="pciPredicted">4020</div>
+                        <h4 style="font-size: 0.9rem; color: var(--text-muted); font-weight: 500;">Prédiction IA</h4>
+                    </div>
+
+                    <div class="kpi-card glass">
+                        <div style="display: flex; justify-content: space-around; width: 100%; align-items: center;">
+                            <div style="text-align: center;">
+                                <i class="fa-solid fa-leaf"
+                                    style="color: var(--accent); font-size: 1.5rem; margin-bottom: 5px;"></i>
+                                <div class="kpi-value" id="tsrValue" style="font-size: 1.5rem;">65%</div>
+                                <small style="color: var(--text-muted);">Taux TSR</small>
+                            </div>
+                            <div style="height: 40px; width: 1px; background: #e2e8f0;"></div>
+                            <div style="text-align: center;">
+                                <i class="fa-solid fa-shield-halved"
+                                    style="color: #f59e0b; font-size: 1.5rem; margin-bottom: 5px;"></i>
+                                <div class="kpi-value" id="stabilityIdx" style="font-size: 1.5rem;">98%</div>
+                                <small style="color: var(--text-muted);">Stabilité</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card glass actions-panel">
+                        <h3 style="margin-bottom: 20px; font-size: 1rem;">Panneau de Contrôle</h3>
+                        <button id="refreshBtn" class="btn btn-primary" style="width: 100%;"
+                            onclick="location.reload()">
+                            <i class="fa-solid fa-rotate-right"></i> Actualiser
+                        </button>
+                        <button id="exportBtn" class="btn glass" style="width: 100%; background: white;">
+                            <i class="fa-solid fa-file-pdf"></i> Rapport Temps Réel
+                        </button>
+                        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 10px 0;">
+                        <div style="text-align: center;">
+                            <small style="color: var(--text-muted);">État du Système</small>
+                            <div class="status-online" style="margin-top: 8px;">En Ligne</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ops-grid">
+                    <div class="vision-panel">
+                        <div class="vision-header">
+                            <h3><i class="fa-solid fa-video" style="margin-right: 8px;"></i>Télémétrie Vision</h3>
+                            <div class="live-badge">
+                                <span class="live-dot"></span>
+                                LIVE
+                            </div>
+                        </div>
+                        <div id="vision-metrics" class="vision-metrics">
+                            <div style="text-align: center; padding: 40px; color: rgba(255,255,255,0.5);">
+                                <i class="fa-solid fa-satellite-dish fa-2x" style="margin-bottom: 10px;"></i>
+                                <p>En attente du signal IoT...</p>
+                            </div>
+                        </div>
+                        <div
+                            style="margin-top: 16px; text-align: right; font-size: 0.75rem; color: rgba(255,255,255,0.5);">
+                            Dernière MAJ: <span id="last-update">--</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-panel">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h3 style="margin: 0;"><i class="fa-solid fa-chart-pie"
+                                    style="margin-right: 8px; color: var(--primary);"></i>Mix Recommandé</h3>
+                            <span
+                                style="background: #f1f5f9; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; color: var(--text-muted);">Temps
+                                Réel</span>
+                        </div>
+                        <canvas id="opsMixChart" style="width: 100%; height: 280px;"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass chart-container" style="background: white; margin-top: 24px;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h3 style="text-align: left; width: 100%; margin: 0;">Composition Optimisée du Flux</h3>
+                        <span
+                            style="background: #f1f5f9; padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; color: var(--text-muted); white-space: nowrap;">Temps
+                            Réel</span>
+                        <div class="kpi-value" id="lastInventoryUpdate">--</div>
+                        <h4 style="font-size: 0.9rem; color: var(--text-muted);">Dernière MAJ</h4>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: SIMULATION (LAB) -->
+            <div id="tab-sim" class="tab-content">
+                <div class="sim-grid">
+                    <!-- Configuration & Waste Panel -->
+                    <div class="config-panel">
+                        <h3><i class="fa-solid fa-sliders"
+                                style="margin-right: 8px; color: var(--primary);"></i>Paramètres Système</h3>
+
+                        <div
+                            style="margin-bottom: 20px; padding: 10px; border: 1px solid var(--primary); background: rgba(22, 163, 74, 0.05); text-align: center; border-radius: 8px;">
+                            <small style="color: var(--primary); font-weight: 600;">PROTOCOLE HYBRIDE 50/50
+                                ACTIF</small>
+                            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Charge de base
+                                (Petcoke) fixée à 50%</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>PCI Minimum (kcal/kg)</label>
+                            <input type="number" id="sim-min-pci" value="3000">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Chlore Maximum (%)</label>
+                            <input type="number" id="sim-max-cl" value="0.03" step="0.01">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Humidité Maximum (%)</label>
+                            <input type="number" id="sim-max-humidity" value="0.25" step="0.01">
+                        </div>
+
+                        <h3 style="margin-top: 24px; font-size: 1rem;"><i class="fa-solid fa-recycle"
+                                style="margin-right: 8px; color: var(--accent);"></i>Flux de Déchets</h3>
+                        <div id="waste-list-container" style="margin-bottom: 16px;">
+                            <!-- Dynamic Waste Items -->
+                        </div>
+
+                        <button class="btn glass" onclick="addWasteStream()"
+                            style="width: 100%; margin-bottom: 16px; border: 1px dashed #cbd5e1; color: var(--text-muted);">
+                            <i class="fa-solid fa-plus"></i> Ajouter un Flux
+                        </button>
+
+                        <button class="btn btn-primary" onclick="runSimulation()" style="width: 100%;">
+                            <i class="fa-solid fa-bolt"></i> Lancer l'Optimisation
+                        </button>
+                    </div>
+
+                    <!-- Enhanced Results Panel -->
+                    <div class="results-panel">
+                        <h3><i class="fa-solid fa-chart-bar" style="margin-right: 8px;"></i>Résultats de la Simulation
+                        </h3>
+
+                        <div id="sim-loading"
+                            style="display:none; text-align: center; padding: 60px; color: var(--primary);">
+                            <i class="fa-solid fa-circle-notch fa-spin fa-3x"></i>
+                            <p style="margin-top: 16px; font-weight: 500;">Calcul de la matrice optimale...</p>
+                        </div>
+
+                        <div id="sim-placeholder" style="text-align: center; padding: 60px; color: var(--text-muted);">
+                            <i class="fa-solid fa-flask fa-3x" style="margin-bottom: 16px; opacity: 0.3;"></i>
+                            <p>Configurez les paramètres et lancez une simulation.</p>
+                        </div>
+
+                        <div id="sim-results-content" style="display: none;">
+                            <!-- Status Header -->
+                            <div
+                                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid rgba(0,0,0,0.05);">
+                                <div>
+                                    <small
+                                        style="color: var(--text-muted); text-transform: uppercase; font-size: 0.7rem;">Statut</small>
+                                    <div id="res-status-badge" class="status-badge">--</div>
+                                </div>
+                                <div style="text-align: right;">
+                                    <small
+                                        style="color: var(--text-muted); text-transform: uppercase; font-size: 0.7rem;">Objectif
+                                        (Z)</small>
+                                    <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);"><span
+                                            id="res-objective">--</span> <span
+                                            style="font-size: 0.9rem; font-weight: 400;">kcal</span></div>
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+                                <!-- Mix Chart -->
+                                <div>
+                                    <h4 style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">
+                                        STRATÉGIE DE MIX</h4>
+                                    <div style="position: relative; height: 200px;">
+                                        <canvas id="simMixChart"></canvas>
+                                    </div>
+                                    <div id="res-mix-list" style="margin-top: 16px;"></div>
+                                </div>
+
+                                <!-- Metrics -->
+                                <div>
+                                    <h4 style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">
+                                        PRÉDICTIONS D'ÉMISSIONS</h4>
+
+                                    <div class="metric-row">
+                                        <span class="metric-label" style="color: var(--text-main);">Chlore Total</span>
+                                        <span id="res-cl" class="metric-value"
+                                            style="color: var(--secondary);">--</span>
+                                    </div>
+                                    <div class="metric-row">
+                                        <span class="metric-label" style="color: var(--text-main);">Soufre Total</span>
+                                        <span id="res-s" class="metric-value" style="color: var(--secondary);">--</span>
+                                    </div>
+                                    <div class="metric-row">
+                                        <span class="metric-label" style="color: var(--text-main);">Humidité
+                                            Totale</span>
+                                        <span id="res-h" class="metric-value" style="color: var(--secondary);">--</span>
+                                    </div>
+
+                                    <div
+                                        style="margin-top: 24px; padding: 12px; background: #f8fafc; border-radius: 8px; font-size: 0.75rem; color: var(--text-muted); border: 1px dashed #e2e8f0;">
+                                        <i class="fa-solid fa-info-circle"></i> L'optimisation s'applique uniquement à
+                                        la fraction de combustibles alternatifs (50%).
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: INVENTORY -->
+            <div id="tab-inv" class="tab-content">
+                <div class="inventory-list">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                        <h3 style="margin: 0;"><i class="fa-solid fa-boxes-stacked"
+                                style="margin-right: 8px; color: var(--primary);"></i>Niveaux de Stock</h3>
+                        <button class="btn btn-primary" onclick="fetchInventory()" style="padding: 10px 20px;">
+                            <i class="fa-solid fa-rotate-right"></i> Actualiser
+                        </button>
+                    </div>
+                    <div id="inventory-list">
+                        <div style="text-align: center; padding: 60px; color: var(--text-muted);">
+                            <i class="fa-solid fa-spinner fa-spin fa-2x" style="margin-bottom: 16px;"></i>
+                            <p>Chargement...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; margin-top: 24px;">
+                    <div class="kpi-card glass">
+                        <i class="fa-solid fa-cubes"
+                            style="color: var(--primary); font-size: 2rem; margin-bottom: 15px;"></i>
+                        <div class="kpi-value" id="totalStock">--</div>
+                        <h4 style="font-size: 0.9rem; color: var(--text-muted);">Stock Total (t)</h4>
+                    </div>
+                    <div class="kpi-card glass">
+                        <i class="fa-solid fa-clock"
+                            style="color: var(--secondary); font-size: 2rem; margin-bottom: 15px;"></i>
+                        <div class="kpi-value" id="lastInventoryUpdate">--</div>
+                        <h4 style="font-size: 0.9rem; color: var(--text-muted);">Dernière MAJ</h4>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: MISSIONS -->
+            <div id="tab-missions" class="tab-content">
+                <div class="inventory-list">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                        <h3 style="margin: 0;"><i class="fa-solid fa-list-check"
+                                style="margin-right: 8px; color: var(--primary);"></i>Missions en Cours</h3>
+                        <button class="btn btn-primary" onclick="fetchMissions()" style="padding: 10px 20px;">
+                            <i class="fa-solid fa-rotate-right"></i> Actualiser
+                        </button>
+                    </div>
+                    <div id="missions-list">
+                        <div style="text-align: center; padding: 60px; color: var(--text-muted);">
+                            <i class="fa-solid fa-spinner fa-spin fa-2x" style="margin-bottom: 16px;"></i>
+                            <p>Chargement des missions...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('welcomeMsg').textContent = 'Ingénieur : ' + (localStorage.getItem('user') || 'Invité');
+
+        // --- Global State ---
+        let ws = null;
+        let opsChart = null;
+        let simChart = null;
+
+        // Initial Waste Data
+        let wasteStreams = [
+            { name: "Pneus", pci: 8000, chlorine: 0.01, sulfur: 1.5, humidity: 0.02, stock: 100 },
+            { name: "Bois", pci: 4000, chlorine: 0.02, sulfur: 0.1, humidity: 0.20, stock: 50 },
+            { name: "Boues", pci: 1000, chlorine: 0.05, sulfur: 0.2, humidity: 0.60, stock: 200 }
+        ];
+
+        // --- WebSocket & Real-Time ---
+        function connectWebSocket() {
+            try {
+                ws = new WebSocket('ws://' + location.hostname + ':9080/ws');
+                ws.onopen = function () { document.getElementById('liveStatus').style.display = 'flex'; };
+                ws.onmessage = function (event) {
+                    var msg = JSON.parse(event.data);
+                    if (msg.type === "telemetry_update") updateVisionTelemetry(msg.data);
+                };
+                ws.onclose = function () {
+                    document.getElementById('liveStatus').style.display = 'none';
+                    setTimeout(connectWebSocket, 3000);
+                };
+            } catch (e) { console.log('WebSocket unavailable'); }

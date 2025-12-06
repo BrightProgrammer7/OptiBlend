@@ -4,15 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Portail Client - OptiCem AI</title>
+    <title>Portail Client - OptiBlend</title>
     <link rel="stylesheet" href="styles/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .logo img {
+            height: 36px;
+            width: auto;
+        }
+    </style>
 </head>
 
 <body>
     <nav class="navbar glass">
         <div class="logo">
-            <i class="fa-solid fa-industry" style="margin-right: 8px;"></i>OptiCem AI
+            <img src="logo-OptiBlend.png" alt="OptiBlend">
         </div>
         <div class="nav-links">
             <a href="index.html">Accueil</a>
@@ -25,7 +31,7 @@
             style="background: white; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);">
             <div style="text-align: center; margin-bottom: 30px;">
                 <div
-                    style="width: 60px; height: 60px; background: rgba(79, 70, 229, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px auto;">
+                    style="width: 60px; height: 60px; background: rgba(22, 163, 74, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px auto;">
                     <i class="fa-solid fa-user-shield" style="font-size: 1.8rem; color: var(--primary);"></i>
                 </div>
                 <h3>Accès Ingénieur Usine</h3>
@@ -36,15 +42,17 @@
             <form id="loginForm">
                 <div class="form-group">
                     <label for="name">Nom Complet</label>
-                    <input type="text" id="name" class="form-input" required placeholder="ex: Sarah Connor">
+                    <input type="text" id="name" class="form-input" placeholder="ex: Sarah Connor" autocomplete="name">
                 </div>
                 <div class="form-group">
                     <label for="email">ID Usine / Email</label>
-                    <input type="email" id="email" class="form-input" required placeholder="id@cimenterie.com">
+                    <input type="email" id="email" class="form-input" placeholder="id@cimenterie.com"
+                        autocomplete="email">
                 </div>
                 <div class="form-group">
                     <label for="password">Jeton de Sécurité</label>
-                    <input type="password" id="password" class="form-input" required placeholder="•••••••••">
+                    <input type="password" id="password" class="form-input" placeholder="•••••••••"
+                        autocomplete="current-password">
                 </div>
                 <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;">Initialiser la
                     Session</button>
@@ -68,7 +76,7 @@
             btn.style.opacity = '0.8';
 
             setTimeout(() => {
-                window.location.href = 'dashboard.html';
+                window.location.href = 'dash.html';
             }, 1200);
         });
     </script>
