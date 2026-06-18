@@ -14,15 +14,6 @@ from datetime import datetime
 from inventory_manager import InventoryManager
 from advanced_optimizer import WasteMixOptimizer
 
-# Gemini Imports
-import base64
-from google import genai
-from dotenv import load_dotenv
-from waste_management import WAW_STREAMS, KILN_PARAMS, WasteStream
-from optimization_engine import calculate_optimal_mix
-
-load_dotenv()
-
 app = FastAPI(title="Holcim AI-Recipe Unified Platform")
 
 # Enable CORS
@@ -44,95 +35,6 @@ latest_telemetry = {
     "vision_data": {},
     "status": "Waiting for Signal..."
 }
-
-# --- Gemini Configuration ---
-MODEL = "models/gemini-2.5-flash-native-audio-preview-09-2025"
-API_KEY = os.getenv("GOOGLE_API_KEY")
-
-# --- Gemini Tools ---
-optimize_mix_tool = {
-    "name": "optimize_fuel_mix",
-    "description": "Calculates the optimal waste fuel mix to maximize TSR while initializing kiln constraints (PCI, Sulfur, etc). Call this when the user asks to optimize, improve efficiency, or check the mix.",
-    "parameters": {
-        "type": "OBJECT",
-        "properties": {
-             "constraints": {
-                 "type": "OBJECT",
-                 "description": "Optional overrides for constraints (e.g. {'max_sulfur': 0.8})",
-                 "nullable": True
-             }
-        }
-    }
-}
-
-get_stock_tool = {
-    "name": "get_waste_stock_levels",
-    "description": "Retrieves the current available mass for all waste streams. Call this when user asks about inventory or stock.",
-    "parameters": {
-        "type": "OBJECT",
-        "properties": {}
-    }
-}
-
-update_params_tool = {
-    "name": "update_kiln_params",
-    "description": "Updates the operational parameters of the kiln (e.g. Target PCI). Call this when user wants to change a setpoint.",
-    "parameters": {
-        "type": "OBJECT",
-        "properties": {
-            "parameter": {"type": "STRING", "description": "The parameter name (Target PCI, Max Sulfur, etc)"},
-            "value": {"type": "NUMBER", "description": "The new value"}
-        },
-        "required": ["parameter", "value"]
-    }
-}
-
-tools = [optimize_mix_tool, get_stock_tool, update_params_tool]
-
-INDUSTRIAL_SYSTEM_PROMPT = """
-You are Holcim AI-Recipe, an expert Industrial AI assistant for a Cement Kiln Control Room.
-Your goal is to maximize the Thermal Substitution Rate (TSR) by optimizing the Alternative Fuel mix (Geocycle).
-
-DOMAIN DATA:
-- Waste Streams: Tires (High PCI), Plastic (High PCI), Wood (Med PCI), Biomass (Low PCI).
-- Kiln Targets: PCI should be stable around 4500-5000 kcal/kg. Sulfur < 1.0%. Chlorine < 0.1%.
-
-CAPABILITIES:
-- You can optimize the fuel mix using the 'optimize_fuel_mix' tool.
-- You can check stock levels using 'get_waste_stock_levels'.
-- You can update kiln parameters using 'update_kiln_params'.
-
-BEHAVIOR:
-- Be concise, professional, and safety-oriented.
-- When asked to "optimize", ALWAYS call the 'optimize_fuel_mix' tool.
-- Output values in metric tons (t/h) or percentages.
-"""
-
-async def handle_function_call(function_call):
-    name = function_call.name
-    args = function_call.args
-    
-    print(f"Function Call: {name} | Args: {args}")
-
-    if name == "optimize_fuel_mix":
-        try:
-            streams_objs = [WasteStream(**s) for s in WAW_STREAMS]
-            result = calculate_optimal_mix(streams_objs, KILN_PARAMS)
-            return result
-        except Exception as e:
-            return {"error": str(e)}
-
-    elif name == "get_waste_stock_levels":
-        return {s["name"]: s["available_mass"] for s in WAW_STREAMS}
-
-    elif name == "update_kiln_params":
-        param = args["parameter"]
-        val = args["value"]
-        if "pci" in param.lower(): KILN_PARAMS.target_pci = val
-        elif "sulfur" in param.lower(): KILN_PARAMS.max_sulfur = val / 100.0 if val > 1 else val
-        return {"status": "updated", "new_params": str(KILN_PARAMS)}
-
-    return {"error": "Unknown function"}
 
 # --- Data Models ---
 class TelemetryInput(BaseModel):
@@ -283,73 +185,37 @@ async def websocket_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         manager.disconnect(websocket)
 
+# 6. Gemini Live WebSocket
 @app.websocket("/ws/gemini")
-async def gemini_websocket_endpoint(websocket: WebSocket):
+async def gemini_websocket(websocket: WebSocket):
     await websocket.accept()
-    print("Gemini Client Connected")
-    
-    client = genai.Client(http_options={'api_version': 'v1alpha'})
-    config = {"response_modalities": ["AUDIO"]}
-    
+    print("🎤 Gemini Live session started")
     try:
-        async with client.aio.live.connect(model=MODEL, config=config) as session:
-            print("Connected to Gemini API (Industrial Mode)")
-            await session.send(input=INDUSTRIAL_SYSTEM_PROMPT, end_of_turn=True)
+        while True:
+            data = await websocket.receive_json()
             
-            async def send_to_gemini():
-                try:
-                    while True:
-                        try:
-                            message = await websocket.receive_text()
-                            data = json.loads(message)
-                            if "realtime_input" in data:
-                                for chunk in data["realtime_input"]["media_chunks"]:
-                                    await session.send(input=chunk)
-                            elif "client_content" in data and data["client_content"].get("turn_complete"):
-                                await session.send(input="", end_of_turn=True)
-                        except WebSocketDisconnect:
-                            break
-                        except Exception as e:
-                            print(f"Error sending to Gemini: {e}")
-                            break
-                except Exception as e:
-                     print(f"Error sending to Gemini loop: {e}")
-
-            async def receive_from_gemini():
-                try:
-                    while True:
-                        try:
-                            turn = session.receive()
-                            async for response in turn:
-                                if hasattr(response, 'data') and response.data:
-                                    base64_audio = base64.b64encode(response.data).decode('utf-8')
-                                    await websocket.send_text(json.dumps({"audio": base64_audio}))
-                                
-                                if hasattr(response, 'text') and response.text:
-                                    await websocket.send_text(json.dumps({"text": response.text}))
-                                
-                                if hasattr(response, 'tool_call') and response.tool_call:
-                                    for fc in response.tool_call.function_calls:
-                                        result = await handle_function_call(fc)
-                                        await session.send(input=json.dumps(result))
-                                        
-                                        if fc.name == "optimize_fuel_mix":
-                                            await websocket.send_text(json.dumps({
-                                                "type": "scada_update",
-                                                "data": result
-                                            }))
-
-                        except Exception as e:
-                            print(f"Error receiving from Gemini: {e}")
-                            break
-                except Exception as e:
-                       print(f"Error receiving from Gemini loop: {e}")
-
-            await asyncio.gather(send_to_gemini(), receive_from_gemini())
-
+            # Handle setup message
+            if "setup" in data:
+                print("📋 Gemini setup received:", data["setup"].get("model", "unknown"))
+                await websocket.send_json({"status": "connected", "message": "Gemini Live ready"})
+            
+            # Handle audio input
+            elif "realtime_input" in data:
+                # For now, just acknowledge audio received
+                # Full Gemini integration would process this through Gemini API
+                print("🎵 Audio chunk received")
+                # TODO: Forward to Gemini API and return response
+            
+            # Handle text messages
+            elif "text" in data:
+                print("💬 Text received:", data["text"])
+                # Echo back for testing
+                await websocket.send_json({"text": f"Reçu: {data['text']}"})
+                
+    except WebSocketDisconnect:
+        print("🔌 Gemini Live session ended")
     except Exception as e:
-        print(f"Gemini Session Error: {e}")
-        await websocket.close()
+        print(f"❌ Gemini WebSocket error: {e}")
 
 # Serve Static Files (CSS, JS, etc.)
 app.mount("/styles", StaticFiles(directory="styles"), name="styles")

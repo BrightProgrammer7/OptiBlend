@@ -124,9 +124,9 @@ class WasteMixOptimizer:
             mix=mix_results,
             objective_value=round(obj_val, 2) if obj_val else 0.0,
             details={
-                "final_chlorine": round(total_cl, 5),
+                "final_chlorine": round(total_cl / 100, 5),
                 "final_humidity": round(total_h, 5),
-                "final_sulfur": round(total_s, 5),
+                "final_sulfur": round(total_s / 100, 5),
                 "protocol": "50/50 Nexus"
             }
         )
